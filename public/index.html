@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-fit-desk="actions">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,6 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./materials/fit.css">
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -27,9 +28,10 @@
   </svg>
 
   <div class="shell">
-    <header class="topbar">
+    <header class="topbar mk-header">
+      <span class="mk-seam" aria-hidden="true" hidden></span>
       <span class="brand"><svg aria-hidden="true"><use href="#icon-mark"/></svg>Action List</span>
-      <button id="new-action" type="button" class="button short" disabled>
+      <button id="new-action" type="button" class="mk-action button short" disabled>
         <svg aria-hidden="true"><use href="#icon-plus"/></svg> New
       </button>
     </header>
