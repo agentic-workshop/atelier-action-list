@@ -2,21 +2,26 @@
 
 A private list of next actions and follow-ups shared by the Site owner and Dot. The featured tile shows the highest-urgency open action and lets the guest browse the others. The list remains available for direct access. Guests can enter and edit actions, assign open actions to Dot, follow up, complete, reopen, or delete an action.
 
+## Commissioned use
+
+Guests and their Dots may use and adapt this reference to build their own private ChatGPT Site. This statement does not grant an additional open-source license.
+
 ## Run locally
 
-Use Node.js 22.13 or later. From The Continental checkout, use the shared packager and run:
+Clone the independent starter repository at a reviewed revision and use Node.js 22.13 or later. From the clone root:
 
 ```sh
-node reference-apps/tools/prepare.mjs --app actions /tmp/continental-preview
-cd /tmp/continental-preview/actions
 npm start -- --port 4171
 ```
 
-Open the loopback URL printed by the server. Local preview uses a durable SQLite database and creates synthetic rehearsal records on a fresh database. A hosted Action List starts empty. Confirm storage by adding an action and a follow-up, refreshing the browser, and restarting the preview server with the same database.
+The preview runs on loopback, uses synthetic fixtures, and stores local data in `.data/desk.sqlite`. Open the printed URL, add a sample item, refresh, then restart the server and confirm the item persists. In another terminal, run `npm run build`. The build creates a Worker and D1 migration in `dist/`; it does not deploy or establish authentication. No external packages are required.
+
+
+For owner-private deployment, review [HOSTING.md](HOSTING.md) in the standalone package and verify authentication, persistence, Dot access and phone installation on the actual service and devices. Public source does not make an owner's Site or data public. Continue development in Codex Cloud by connecting the independent repository and using the same clone-root commands; review changes and deployment permissions before release.
 
 ## Prepare a private Site
 
-From the prepared directory, `npm run build` emits the Worker and its D1 migration under `dist/`. The approved owner-private Sites workflow supplies the real Site project ID in `.openai/hosting.json`, the `DB` D1 binding, the Site MCP capability, and the `DESK_OWNER_ID` runtime secret. Use the owner's Site-scoped signed-in ID. Keep owner IDs and credentials out of Git and guest instructions.
+From the prepared directory, `npm run build` emits the Worker and its D1 migration under `dist/`. A supported owner-private Sites workflow needs the real Site project ID in `.openai/hosting.json`, the `DB` D1 binding, the Site MCP capability, and an owner identity configured as described in HOSTING.md. Verify that the service supports these settings and enforces owner access. Keep owner IDs and credentials out of Git and guest instructions.
 
 After an authorised deployment, verify owner access, an unauthorised access rejection, read/write D1 persistence, and authenticated Site MCP read and comment. Test iPhone and Android installation separately. The app supplies a standalone manifest, an Apple touch icon, and standard and maskable install icons. If installation is unavailable, make a labelled link shortcut in the browser the guest uses.
 
