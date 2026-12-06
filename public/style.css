@@ -433,3 +433,29 @@ textarea::placeholder { color: var(--muted); }
 .notice button:focus-visible { outline-color: var(--panel); }
 .deck-nav button[aria-disabled="true"] { opacity: .55; cursor: default; }
 .deck-nav button[aria-disabled="true"]:hover { background: var(--panel); }
+
+.material-kit .comment {
+  background: var(--mk-bg);
+  border: 1px solid var(--mk-border);
+  border-radius: var(--mk-control);
+  color: var(--mk-text);
+}
+.material-kit .comment-label,
+.material-kit .comment-label strong { color: var(--mk-text); }
+.material-kit :is(.back, .text-button) { min-inline-size: 2.75rem; }
+
+.material-kit[data-fit-desk="actions"] .urgency[data-level="soon"] {
+  border-style: dashed;
+  border-color: var(--mk-text);
+}
+.material-kit[data-fit-desk="actions"] .urgency[data-level="urgent"] {
+  background: var(--mk-accent);
+  border-color: var(--mk-accent);
+  color: var(--mk-accent-text);
+}
+
+@media (max-width: 22rem) {
+  .material-kit .action-row {
+    grid-template-columns: 2.75rem minmax(0, 1fr) 1rem;
+  }
+}

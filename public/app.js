@@ -54,6 +54,11 @@ const confirmation = $("#delete-confirm");
 const commentForm = $("#comment-form");
 const editForm = $("#edit-form");
 const newAction = $("#new-action");
+const detailError = $("#detail-error");
+const editorError = $("#editor-error");
+const deleteError = $("#delete-error");
+const savingMessage = "Saving change…";
+const waitMessage = "A change is saving. Try again in a moment.";
 
 let desk;
 let items = [];
@@ -98,13 +103,16 @@ function setMessage(node, message) {
   node.textContent = message;
 }
 
+function saveFeedback(message) {
+  if (confirmation.open) setMessage(deleteError, message);
+  else if (editor.open) setMessage(editorError, message);
+  else if (detail.open) setMessage(detailError, message);
+  else showNotice(message, undoAction);
+}
+
 function working() {
   if (!pending) return false;
-  const message = "A change is saving. Try again in a moment.";
-  if (confirmation.open) setMessage($("#delete-error"), message);
-  else if (editor.open) setMessage($("#editor-error"), message);
-  else if (detail.open) setMessage($("#detail-error"), message);
-  else showNotice(message);
+  saveFeedback(waitMessage);
   return true;
 }
 
@@ -353,7 +361,7 @@ async function connect() {
 }
 
 function openDetail(id, trigger) {
-  if (!getItem(id)) return;
+  if (working() || !getItem(id)) return;
   detailId = id;
   detailTrigger = trigger;
   detailRowIndex = rowIndex(id);
@@ -364,6 +372,7 @@ function openDetail(id, trigger) {
 }
 
 function openEditor(item) {
+  if (working()) return;
   editing = item;
   editForm.reset();
   setMessage($("#editor-error"), "");
@@ -380,16 +389,23 @@ function openEditor(item) {
 async function transact(operation, task, onError) {
   if (working()) return;
   pending = operation;
+  saveFeedback(savingMessage);
   try {
     await task();
   } catch (error) {
     onError(error);
   } finally {
     pending = null;
+    for (const feedback of [detailError, editorError, deleteError]) {
+      if (feedback.textContent === savingMessage || feedback.textContent === waitMessage) {
+        setMessage(feedback, "");
+      }
+    }
   }
 }
 
 async function toggleStatus(id, trigger) {
+  if (working()) return;
   const item = getItem(id);
   if (!item) return;
   const nextStatus = isDone(item) ? "open" : "done";
@@ -459,12 +475,16 @@ tracks.addEventListener("keydown", (event) => {
 
 newAction.addEventListener("click", () => openEditor());
 $("#edit-action").addEventListener("click", () => openEditor(getItem(detailId)));
-$("#detail-back").addEventListener("click", () => detail.close());
-$("#cancel-editor").addEventListener("click", () => editor.close());
-$("#cancel-delete").addEventListener("click", () => confirmation.close());
-for (const modal of [editor, confirmation]) {
+for (const [modal, closeButton] of [
+  [detail, $("#detail-back")],
+  [editor, $("#cancel-editor")],
+  [confirmation, $("#cancel-delete")],
+]) {
+  closeButton.addEventListener("click", () => {
+    if (!working()) modal.close();
+  });
   modal.addEventListener("cancel", (event) => {
-    if (pending) event.preventDefault();
+    if (working()) event.preventDefault();
   });
 }
 detail.addEventListener("close", () => {
@@ -504,8 +524,9 @@ editForm.addEventListener("submit", (event) => {
   const original = editing;
   setMessage(error, "");
   void transact("edit", async () => {
-    $("#save-action").disabled = true;
-    $("#cancel-editor").disabled = true;
+    const { title, nextAction, urgency, assignee } = editForm.elements;
+    title.readOnly = nextAction.readOnly = true;
+    urgency.disabled = assignee.disabled = true;
     try {
       if (original) {
         await desk.update(original.id, fields, original.version);
@@ -516,8 +537,8 @@ editForm.addEventListener("submit", (event) => {
       editor.close();
       if (!detail.open) showNotice(original ? "Action saved." : "Action added.");
     } finally {
-      $("#save-action").disabled = false;
-      $("#cancel-editor").disabled = false;
+      title.readOnly = nextAction.readOnly = false;
+      urgency.disabled = assignee.disabled = false;
     }
   }, (failure) => {
     setMessage(error, errorMessage(failure, "Couldn't save the action. Try again."));
@@ -535,16 +556,10 @@ commentForm.addEventListener("submit", (event) => {
     return;
   }
   const id = detailId;
-  const send = commentForm.querySelector("button");
   setMessage($("#detail-error"), "");
   void transact("comment", async () => {
-    send.disabled = true;
-    try {
-      await desk.comment(id, text);
-      if (detailId === id && input.value === draft) input.value = "";
-    } finally {
-      send.disabled = false;
-    }
+    await desk.comment(id, text);
+    if (detailId === id && input.value === draft) input.value = "";
   }, (error) => {
     if (detailId === id) {
       setMessage($("#detail-error"), errorMessage(error, "Couldn't post the follow-up. Try again."));
@@ -555,6 +570,7 @@ commentForm.addEventListener("submit", (event) => {
 });
 
 $("#delegate-action").addEventListener("click", () => {
+  if (working()) return;
   const item = getItem(detailId);
   if (!item || isDone(item)) return;
   const assignee = item.assignee === "dot" ? "guest" : "dot";
@@ -570,6 +586,7 @@ $("#delegate-action").addEventListener("click", () => {
 
 let deleteTarget;
 $("#delete-action").addEventListener("click", () => {
+  if (working()) return;
   deleteTarget = getItem(detailId);
   if (!deleteTarget) return;
   $("#delete-description").textContent = `“${deleteTarget.title}” and its follow-ups will be removed.`;
@@ -579,17 +596,11 @@ $("#delete-action").addEventListener("click", () => {
 $("#confirm-delete").addEventListener("click", () => {
   if (!deleteTarget) return;
   const target = deleteTarget;
-  const controls = [$("#confirm-delete"), $("#cancel-delete")];
   void transact("delete", async () => {
-    for (const control of controls) control.disabled = true;
-    try {
-      await desk.remove(target.id, target.version);
-      confirmation.close();
-      detail.close();
-      showNotice("Action deleted.");
-    } finally {
-      for (const control of controls) control.disabled = false;
-    }
+    await desk.remove(target.id, target.version);
+    confirmation.close();
+    detail.close();
+    showNotice("Action deleted.");
   }, (error) => {
     setMessage($("#delete-error"), errorMessage(error, "Couldn't delete the action. Try again."));
   });
