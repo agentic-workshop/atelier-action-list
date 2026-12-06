@@ -1,0 +1,52 @@
+{
+  "kind": "actions",
+  "title": "Action List",
+  "description": "A private list of actions and next steps shared by the owner and Dot.",
+  "createRequired": ["nextAction", "urgency", "assignee", "status"],
+  "fields": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "A short, verb-led action title, up to 120 characters."
+    },
+    "nextAction": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "One concrete next step, up to 500 characters."
+    },
+    "urgency": {
+      "type": "string",
+      "enum": [
+        "urgent",
+        "soon",
+        "normal"
+      ],
+      "description": "urgent, soon, or normal. Use urgent only when a real deadline or consequence justifies it."
+    },
+    "assignee": {
+      "type": "string",
+      "enum": [
+        "guest",
+        "dot"
+      ],
+      "description": "guest or dot. The guest selects who owns the next step."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "done"
+      ],
+      "description": "open or done. Only mark an action done after its next step is complete."
+    }
+  },
+  "workflow": [
+    "After the owner authorises regular checks through a supported scheduling surface, read the open list on the agreed cadence. Keep acting in this desk only and respect the owner's approved capabilities and scope.",
+    "For each open action assigned to dot, read nextAction and its follow-ups. Attend to urgent actions first. Avoid posting the same progress twice, including on retried checks.",
+    "If the next step is in scope, act and record the concrete outcome in a follow-up. If the action is blocked, record the specific decision or access needed. If there is no new information, leave the action unchanged.",
+    "Leave guest-assigned actions with the owner. Pause before any action that requires a new connector permission, an external commitment, publication, a purchase, or contact with another person.",
+    "Mark a Dot-assigned action done only when its requested outcome is complete. Preserve the owner's action title and next step unless they ask you to revise them."
+  ]
+}
