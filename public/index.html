@@ -114,7 +114,7 @@
   <dialog id="editor" class="editor" aria-labelledby="editor-title">
     <div class="dialog-top">
       <h2 id="editor-title">New action</h2>
-      <button id="cancel-editor" type="button" class="text-button">Cancel</button>
+      <button id="close-editor" type="button" class="text-button">Cancel</button>
     </div>
     <form id="edit-form">
       <label for="action-title">Action</label>
@@ -134,7 +134,17 @@
         </div>
       </div>
       <p id="editor-error" class="form-error" role="alert" hidden></p>
-      <button id="save-action" class="button primary full" type="submit">Save action</button>
+      <div id="editor-sync" hidden>
+        <p id="editor-sync-status" class="muted" role="status"></p>
+        <dl id="editor-conflicts" hidden></dl>
+        <div class="editor-sync-actions">
+          <button id="retry-editor" type="button" class="button" hidden>Try syncing again</button>
+          <button id="use-current" type="button" class="button" hidden>Use current values</button>
+          <button id="keep-draft" type="button" class="button" hidden>Use my edits</button>
+          <button id="discard-editor" type="button" class="button quiet" hidden>Discard unsaved draft</button>
+        </div>
+      </div>
+      <button id="add-action" class="button primary full" type="submit">Add action</button>
     </form>
   </dialog>
 

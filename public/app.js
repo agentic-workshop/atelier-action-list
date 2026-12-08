@@ -1,4 +1,4 @@
-import { openDesk } from "./runtime/client.js";
+import { createAutosync, openDesk } from "./runtime/client.js";
 
 const seeds = [
   {
@@ -57,8 +57,18 @@ const newAction = $("#new-action");
 const detailError = $("#detail-error");
 const editorError = $("#editor-error");
 const deleteError = $("#delete-error");
+const addAction = $("#add-action");
+const closeEditor = $("#close-editor");
+const syncStatus = $("#editor-sync-status");
+const syncConflicts = $("#editor-conflicts");
+const syncRetry = $("#retry-editor");
+const useCurrent = $("#use-current");
+const keepDraft = $("#keep-draft");
+const discardDraft = $("#discard-editor");
 const savingMessage = "Saving change…";
 const waitMessage = "A change is saving. Try again in a moment.";
+const fieldLabels = { title: "Action", nextAction: "Next action", urgency: "Urgency", assignee: "Assigned to" };
+const fieldNames = Object.keys(fieldLabels);
 
 let desk;
 let items = [];
@@ -66,7 +76,8 @@ let filter = "open";
 let detailId;
 let detailTrigger;
 let detailRowIndex;
-let editing;
+let editSync;
+let composingField;
 let pending;
 let undoAction;
 let noticeTimer;
@@ -305,7 +316,8 @@ function renderDetail() {
   const item = getItem(detailId);
   if (!item) {
     if (detail.open && pending !== "delete") {
-      if (editor.open && editing) editor.close();
+      if (editor.open && editSync?.state.dirty.length) return;
+      if (editor.open) finishEditor();
       if (confirmation.open) confirmation.close();
       detail.close();
       showNotice("This action was removed.");
@@ -346,6 +358,7 @@ async function connect() {
       seeds,
       onChange(nextItems) {
         items = nextItems;
+        editSync?.observe(getItem(detailId));
         render();
       },
     });
@@ -373,17 +386,80 @@ function openDetail(id, trigger) {
 
 function openEditor(item) {
   if (working()) return;
-  editing = item;
   editForm.reset();
-  setMessage($("#editor-error"), "");
+  setMessage(editorError, "");
   $("#editor-title").textContent = item ? "Edit action" : "New action";
+  closeEditor.textContent = item ? "Done" : "Cancel";
+  addAction.hidden = Boolean(item);
+  $("#editor-sync").hidden = !item;
+  for (const field of fieldNames) editForm.elements[field].disabled = false;
   if (item) {
-    editForm.elements.title.value = item.title;
-    editForm.elements.nextAction.value = item.nextAction ?? "";
-    editForm.elements.urgency.value = urgencyFor(item.urgency).label.toLowerCase();
-    editForm.elements.assignee.value = item.assignee === "dot" ? "dot" : "guest";
+    editSync = createAutosync({ desk, item, onState: renderEditorSync });
+    renderEditorSync(editSync.state);
   }
   editor.showModal();
+}
+
+function editorValue(item, field) {
+  if (field === "urgency") return Object.hasOwn(urgency, item.urgency) ? item.urgency : "normal";
+  if (field === "assignee") return item.assignee === "dot" ? "dot" : "guest";
+  return item[field] ?? "";
+}
+
+function renderEditorSync(state) {
+  const { status, item, authoritative, conflicts } = state;
+  for (const field of fieldNames) {
+    const input = editForm.elements[field];
+    const value = editorValue(item, field);
+    if (field !== composingField && input.value !== value
+      && (input !== document.activeElement || input.value.trim() !== value)) {
+      input.value = value;
+    }
+    input.disabled = status === "deleted";
+  }
+  const messages = {
+    saved: "Up to date.",
+    pending: "Waiting to sync…",
+    saving: "Syncing changes…",
+    invalid: "Enter an action and a next step to sync your edits.",
+    error: errorMessage(state.error, state.error?.confirmedRejection
+      ? "Couldn't sync changes. Try again."
+      : "Couldn't confirm sync. Try again to check."),
+    conflict: "This action changed while you were editing it. Review the current values below.",
+    deleted: "This action was removed. Your draft is still shown here.",
+  };
+  syncStatus.toggleAttribute("data-issue", ["invalid", "error", "conflict", "deleted"].includes(status));
+  if (syncStatus.textContent !== messages[status]) syncStatus.textContent = messages[status];
+  syncRetry.hidden = status !== "error";
+  useCurrent.hidden = keepDraft.hidden = status !== "conflict";
+  discardDraft.hidden = !["invalid", "error", "deleted"].includes(status);
+  discardDraft.textContent = status === "error" && !state.error?.confirmedRejection
+    ? "Close without confirmation" : "Discard unsaved draft";
+  syncConflicts.hidden = status !== "conflict";
+  if (status === "conflict") {
+    syncConflicts.replaceChildren(...conflicts.flatMap((field) => {
+      const label = document.createElement("dt");
+      const value = document.createElement("dd");
+      const current = editorValue(authoritative, field);
+      label.textContent = fieldLabels[field];
+      value.textContent = field === "urgency" ? urgencyFor(current).label
+        : field === "assignee" ? nameFor(current) : current;
+      return [label, value];
+    }));
+  }
+}
+
+function finishEditor() {
+  editSync?.close();
+  editSync = undefined;
+  composingField = undefined;
+  editor.close();
+}
+
+async function leaveEditor() {
+  if (working()) return;
+  const sync = editSync;
+  if (!sync || (await sync.flush() && editSync === sync)) finishEditor();
 }
 
 async function transact(operation, task, onError) {
@@ -477,7 +553,6 @@ newAction.addEventListener("click", () => openEditor());
 $("#edit-action").addEventListener("click", () => openEditor(getItem(detailId)));
 for (const [modal, closeButton] of [
   [detail, $("#detail-back")],
-  [editor, $("#cancel-editor")],
   [confirmation, $("#cancel-delete")],
 ]) {
   closeButton.addEventListener("click", () => {
@@ -487,6 +562,18 @@ for (const [modal, closeButton] of [
     if (working()) event.preventDefault();
   });
 }
+closeEditor.addEventListener("click", () => void leaveEditor());
+editor.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  void leaveEditor();
+});
+syncRetry.addEventListener("click", () => void editSync?.retry());
+useCurrent.addEventListener("click", () => void editSync?.resolve("discard"));
+keepDraft.addEventListener("click", () => void editSync?.resolve("keep"));
+discardDraft.addEventListener("click", () => {
+  finishEditor();
+  renderDetail();
+});
 detail.addEventListener("close", () => {
   if (detail.open) return;
   detailId = null;
@@ -506,9 +593,28 @@ $("#task-toggle").addEventListener("click", (event) => {
   void toggleStatus(detailId, event.currentTarget);
 });
 
+for (const field of fieldNames) {
+  const input = editForm.elements[field];
+  const event = input instanceof HTMLSelectElement ? "change" : "input";
+  function syncField() {
+    const value = input.value.trim();
+    editSync?.set(field, value, { valid: Boolean(value) && input.validity.valid });
+  }
+  input.addEventListener(event, () => {
+    if (field !== composingField) syncField();
+  });
+  if (event === "input") {
+    input.addEventListener("compositionstart", () => { composingField = field; });
+    input.addEventListener("compositionend", () => {
+      composingField = undefined;
+      syncField();
+    });
+  }
+}
+
 editForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  if (working()) return;
+  if (editSync || working()) return;
   const data = new FormData(editForm);
   const fields = {
     title: data.get("title").trim(),
@@ -521,27 +627,22 @@ editForm.addEventListener("submit", (event) => {
     setMessage(error, "Enter an action and a next step.");
     return;
   }
-  const original = editing;
   setMessage(error, "");
-  void transact("edit", async () => {
+  void transact("create", async () => {
     const { title, nextAction, urgency, assignee } = editForm.elements;
     title.readOnly = nextAction.readOnly = true;
     urgency.disabled = assignee.disabled = true;
     try {
-      if (original) {
-        await desk.update(original.id, fields, original.version);
-      } else {
-        await desk.create({ ...fields, status: "open" });
-        if (filter !== "open") filters[0].click();
-      }
-      editor.close();
-      if (!detail.open) showNotice(original ? "Action saved." : "Action added.");
+      await desk.create({ ...fields, status: "open" });
+      if (filter !== "open") filters[0].click();
+      finishEditor();
+      showNotice("Action added.");
     } finally {
       title.readOnly = nextAction.readOnly = false;
       urgency.disabled = assignee.disabled = false;
     }
   }, (failure) => {
-    const fallback = original || failure?.confirmedRejection
+    const fallback = failure?.confirmedRejection
       ? "Couldn't save the action. Try again."
       : "Couldn't confirm the action was saved. Try again with the same details.";
     setMessage(error, errorMessage(failure, fallback));

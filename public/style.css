@@ -400,6 +400,12 @@ textarea::placeholder { color: var(--muted); }
   margin: .18rem 0 .65rem;
 }
 .form-error { margin-top: .4rem; font-size: .86rem; }
+#editor-sync-status[data-issue] { color: var(--urgent-ink); }
+#editor-conflicts { margin-top: .5rem; overflow-wrap: anywhere; font-size: .9rem; }
+#editor-conflicts dt { font-weight: 650; }
+#editor-conflicts dd { margin-bottom: .35rem; white-space: pre-wrap; }
+.editor-sync-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.editor-sync-actions:has(button:not([hidden])) { margin-top: .55rem; }
 .confirmation { padding-top: 1.15rem; }
 .confirmation:open #delete-description { margin-top: .6rem; overflow-wrap: anywhere; }
 .confirmation-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
