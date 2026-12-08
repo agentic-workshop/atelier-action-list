@@ -541,7 +541,10 @@ editForm.addEventListener("submit", (event) => {
       urgency.disabled = assignee.disabled = false;
     }
   }, (failure) => {
-    setMessage(error, errorMessage(failure, "Couldn't save the action. Try again."));
+    const fallback = original || failure?.confirmedRejection
+      ? "Couldn't save the action. Try again."
+      : "Couldn't confirm the action was saved. Try again with the same details.";
+    setMessage(error, errorMessage(failure, fallback));
   });
 });
 
